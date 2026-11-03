@@ -26,6 +26,14 @@ function attribution(r) {
   }
 }
 
+// Airtable keeps the uploaded file as is, and iPhone photos often arrive as HEIC, which most browsers
+// can't show. Its "large" thumbnail is a browser-ready copy of every image, so the site uses that first.
+function imageUrl(files) {
+  const f = files && files[0];
+  if (!f) return "";
+  return (f.thumbnails && f.thumbnails.large && f.thumbnails.large.url) || f.url || "";
+}
+
 export async function onRequestGet({ request, env }) {
   const params = new URL(request.url).searchParams;
   const pageParam = params.get("page") || "";
@@ -69,8 +77,8 @@ export async function onRequestGet({ request, env }) {
       pull: (f["Pull line"] || "").trim(),
       room: f["Room"] || "",
       organization: anonymous || override ? "" : (f["Organization"] || ""),
-      photo: !anonymous && f["Show my photo"] && f["Headshot"] && f["Headshot"][0] ? f["Headshot"][0].url : "",
-      logo: !anonymous && f["Show organization logo"] && f["Organization logo"] && f["Organization logo"][0] ? f["Organization logo"][0].url : "",
+      photo: !anonymous && f["Show my photo"] ? imageUrl(f["Headshot"]) : "",
+      logo: !anonymous && f["Show organization logo"] ? imageUrl(f["Organization logo"]) : "",
     };
   });
 
