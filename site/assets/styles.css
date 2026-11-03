@@ -764,7 +764,8 @@ input[type="file"]::file-selector-button:hover { background: var(--ink); color: 
 .case__voices .t-card__pull { font-size: 1.5rem; }
 @media (max-width: 760px) { .t-room__head { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; } }
 @media (max-width: 600px) { .t-card__pull { font-size: 1.6rem; } .t-letter__pull { font-size: 2rem; } }
-.t-rooms-nav a { text-decoration: none; background-image: none; }
+.t-rooms-nav a { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; background-image: none; white-space: nowrap; }
+.t-rooms-nav a:hover { color: var(--clay); }
 
 /* Impact: project cards and story dialogs */
 .pcards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: clamp(1.25rem, 3vw, 2rem); }
