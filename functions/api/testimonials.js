@@ -78,6 +78,8 @@ export async function onRequestGet({ request, env }) {
       room: f["Room"] || "",
       organization: anonymous || override ? "" : (f["Organization"] || ""),
       photo: !anonymous && f["Show my photo"] ? imageUrl(f["Headshot"]) : "",
+      // "Photo focus" in Airtable: 0 (top) to 100 (bottom) for where the round crop sits. Blank means the middle.
+      photoFocus: typeof f["Photo focus"] === "number" ? Math.min(100, Math.max(0, Math.round(f["Photo focus"]))) : null,
       logo: !anonymous && f["Show organization logo"] ? imageUrl(f["Organization logo"]) : "",
     };
   });

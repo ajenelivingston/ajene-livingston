@@ -269,6 +269,7 @@
     var cap = el("figcaption", cls || "t-card__by");
     if (t.photo) {
       var img = el("img", "t-card__photo"); img.src = t.photo; img.alt = ""; img.width = 56; img.height = 56; img.loading = "lazy";
+      if (typeof t.photoFocus === "number") img.style.objectPosition = "50% " + t.photoFocus + "%";
       cap.appendChild(img);
     }
     var who = el("span", "t-card__who");

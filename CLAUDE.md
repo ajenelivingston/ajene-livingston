@@ -105,7 +105,7 @@ The "Featured on" tags match spots in the pages:
 
 A spot with no tagged testimonial stays hidden, except the home page, which shows every published testimonial when none is tagged Home.
 
-How a name reads comes from "Display name as". "Byline override" replaces the title and organization line and hides the organization name. The logo shows only when "Show organization logo" is checked. "Edited quote" is used only when "OK to edit for length" is checked; otherwise the words run exactly as submitted. "Pull line" must appear word for word in the published quote.
+How a name reads comes from "Display name as". "Byline override" replaces the title and organization line and hides the organization name. The logo shows only when "Show organization logo" is checked. "Edited quote" is used only when "OK to edit for length" is checked; otherwise the words run exactly as submitted. "Pull line" must appear word for word in the published quote. "Photo focus" (0 to 100) moves the round headshot crop up or down on a tall photo: lower it when a head is cut off at the top, raise it when a chin is cut off. Blank means the middle.
 
 To move a quote, change its "Featured on" tag in Airtable. No code change and no deploy. The site picks it up within about five minutes.
 
