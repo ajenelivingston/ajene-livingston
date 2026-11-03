@@ -1,10 +1,13 @@
 # ajenelivingston.com
 
-Static site for Ajené Livingston, deployed on Cloudflare Pages.
+Website of Ajené Livingston, on Cloudflare Pages. Built by Siani Creates.
 
-- Pages: index, about, services, impact, speaking, contact, share (testimonial form)
-- `functions/api/` holds the Pages Functions: `testimonial` and `testimonials` (Testimonials table) and `contact` (Contact inquiries table, tblDjy4C0Y2ePr7sG), all in Airtable base appS94tDjvBK7LKPT
-- Required environment variables in Cloudflare: `AIRTABLE_TOKEN` (data.records:read and write on the base), `AIRTABLE_BASE`, `AIRTABLE_TABLE` (Testimonials). Optional: `AIRTABLE_CONTACT_TABLE`; `RESEND_API_KEY` sends thank-you emails from hello@ajenelivingston.com (skipped when unset).
-- Email: hello@ and ajene@ajenelivingston.com forward through Cloudflare Email Routing
+- `site/`: the published site. Cloudflare serves this folder as is.
+- `src/` and `build.py`: page sources. Edit a page in `src/`, then run `python3 build.py`. The home page, `site/index.html`, is edited directly and supplies every page's header and footer.
+- `functions/api/`: Pages Functions for the testimonial form, the published Voices and the contact form, all in Airtable base appS94tDjvBK7LKPT.
 
-Cloudflare Pages settings: no framework, no build command, output directory `/`.
+Cloudflare Pages settings: no framework, build command `python3 build.py`, build output directory `site`. Environment variables: `AIRTABLE_TOKEN`, `AIRTABLE_BASE`, `AIRTABLE_TABLE`, `RESEND_API_KEY`.
+
+Email: hello@ and ajene@ajenelivingston.com forward through Cloudflare Email Routing. Thank-you emails send through Resend.
+
+Working on the site with Claude: start with [CLAUDE.md](CLAUDE.md). It has the build steps, the Voices rules and the content rules.
