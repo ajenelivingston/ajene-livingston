@@ -1,59 +1,21 @@
 // Cloudflare Pages Function: POST /api/testimonial
-// Saves a testimonial submission to Airtable, then uploads the headshot and logo.
-// Environment variables (set in Cloudflare Pages > Settings > Variables):
-//   AIRTABLE_TOKEN  personal access token with data.records:write on the base
-//   AIRTABLE_BASE   appS94tDjvBK7LKPT
-//   AIRTABLE_TABLE  tblj1EFi7nbSdH70q
+// Saves a submission from share.html as a new row in the Voices tab of Ajené's site manager Sheet,
+// with Status "New". The headshot and logo go to SITE_KV; the row holds their keys.
+// Emails the person a copy of what they sent, and emails Ajené a heads-up.
 
-const MAX_BYTES = 5 * 1024 * 1024;
+import { SHEET_TABS, saveRow, clean, stamp, tooMany, sheetReady } from './_sheets.js';
+import { savePhoto } from './_photos.js';
+import { sendThanks, sendAlert, firstName } from './_mail.js';
+
 const USES = ["Website", "Social media", "Proposals and grant applications", "Presentations and print materials", "Email and newsletters"];
 const DISPLAY = ["Full name, title, and organization", "Full name and organization", "First name, last initial, and organization", "Title and organization only", "Anonymous"];
 const RELATIONSHIPS = ["Client", "Community partner", "Board or committee member", "Program participant", "Colleague", "Event host or audience member", "Other"];
 
-// Thank-you email from hello@ajenelivingston.com, sent through Resend.
-// Needs RESEND_API_KEY in Cloudflare. Without it, the form still works and no email is sent.
-function firstName(full) {
-  const parts = String(full || "").trim().split(/\s+/);
-  if (parts.length > 1 && /^(dr|mr|mrs|ms|rev|prof)\.?$/i.test(parts[0])) return parts[1];
-  return parts[0] || "there";
-}
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-async function sendThanks(env, to, subject, paragraphs) {
-  if (!env.RESEND_API_KEY || !to) return;
-  const sig = ["Ajené Livingston", "ajenelivingston.com"];
-  const text = paragraphs.join("\n\n") + "\n\n" + sig.join("\n");
-  const html = `<div style="font-family:Georgia,serif;font-size:16px;line-height:1.6;color:#3B2418;max-width:560px">${paragraphs.map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}<p>${sig.map(esc).join("<br>")}</p></div>`;
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: "Ajené Livingston <hello@ajenelivingston.com>", to: [to], reply_to: "hello@ajenelivingston.com", subject, text, html }),
-  });
-  if (!res.ok) console.log("thank-you email failed", res.status, await res.text());
-}
-
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-const text = (v, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const url = (v) => { const t = text(v, 500); return /^https?:\/\/\S+$/i.test(t) ? t : ""; };
-
-function toBase64(buffer) {
-  let binary = "";
-  const bytes = new Uint8Array(buffer);
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-}
-
-async function upload(env, recordId, field, file) {
-  if (!file || typeof file === "string" || !file.size) return;
-  if (file.size > MAX_BYTES || !/^image\//.test(file.type)) return;
-  const res = await fetch(`https://content.airtable.com/v0/${env.AIRTABLE_BASE}/${recordId}/${encodeURIComponent(field)}/uploadAttachment`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.AIRTABLE_TOKEN}`, "content-type": "application/json" },
-    body: JSON.stringify({ contentType: file.type, filename: file.name || "image", file: toBase64(await file.arrayBuffer()) }),
-  });
-  if (!res.ok) console.log("attachment upload failed", field, res.status, await res.text());
-}
+const text = (v, max = 500) => clean.text(typeof v === "string" ? v : "", max);
+const url = (v) => clean.url(typeof v === "string" ? v : "");
 
 export async function onRequestPost({ request, env, waitUntil }) {
   let form;
@@ -73,42 +35,41 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const display = DISPLAY.includes(form.get("display_as")) ? form.get("display_as") : DISPLAY[0];
   const relationship = RELATIONSHIPS.includes(form.get("relationship")) ? form.get("relationship") : undefined;
 
+  if (!sheetReady(env) && !env.SITE_KV) return json({ error: "Your testimonial couldn't be saved right now. Please try again in a few minutes." }, 503);
+  if (await tooMany(env, request, "testimonial")) return json({ error: "Thank you. We've already received a few submissions from you this hour. Please try again later." }, 429);
+
+  const headshot = await savePhoto(env, "h", form.get("headshot"));
+  const logoKey = await savePhoto(env, "l", form.get("logo"));
+
   const fields = {
+    "Submitted": stamp(),
+    "Status": "New",
     "Full name": name,
     "Email": email,
     "Title or role": text(form.get("title"), 160),
     "Organization": text(form.get("organization"), 160),
-    "Organization website": url(form.get("organization_website")) || undefined,
-    "LinkedIn": url(form.get("linkedin")) || undefined,
-    "How we worked together": relationship,
+    "Organization website": url(form.get("organization_website")),
+    "LinkedIn": url(form.get("linkedin")),
+    "How we worked together": relationship || "",
     "Project or program": text(form.get("project"), 200),
     "Year": text(form.get("year"), 20),
     "Testimonial": testimonial,
     "Display name as": display,
     "Show my photo": form.get("show_photo") === "yes",
+    "Headshot": headshot,
     "Show organization logo": form.get("show_logo") === "yes",
-    "Approved uses": uses,
+    "Organization logo": logoKey,
+    "Approved uses": uses.join(", "),
     "OK to edit for length": form.get("ok_to_edit") === "yes",
     "Permission granted": true,
+    "Lead on testimonials page": false,
     "Signature": signature,
     "Consent statement": text(form.get("consent_text"), 1000) + `\n\nAgreed ${new Date().toISOString()}`,
-    "Status": "New",
   };
-  Object.keys(fields).forEach((k) => fields[k] === undefined && delete fields[k]);
 
-  const res = await fetch(`https://api.airtable.com/v0/${env.AIRTABLE_BASE}/${env.AIRTABLE_TABLE}`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.AIRTABLE_TOKEN}`, "content-type": "application/json" },
-    body: JSON.stringify({ records: [{ fields }] }),
-  });
-  if (!res.ok) {
-    console.log("airtable create failed", res.status, await res.text());
+  if (!(await saveRow(env, SHEET_TABS.voices, fields))) {
     return json({ error: "Your testimonial couldn't be saved right now. Please try again in a few minutes." }, 502);
   }
-  const recordId = (await res.json()).records[0].id;
-
-  await upload(env, recordId, "Headshot", form.get("headshot"));
-  await upload(env, recordId, "Organization logo", form.get("logo"));
 
   const strip = (parts) => (parts.length > 1 && /^(dr|mr|mrs|ms|mx|rev|prof)\.?$/i.test(parts[0]) ? parts.slice(1) : parts);
   const parts = strip(name.split(/\s+/));
@@ -121,8 +82,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
     "Title and organization only": join(title, org),
     "Anonymous": relationship || "Client",
   }[display] || join(name, title, org);
-  const hasPhoto = form.get("headshot") && form.get("headshot").size;
-  const hasLogo = form.get("logo") && form.get("logo").size;
+  const hasPhoto = Boolean(headshot);
+  const hasLogo = Boolean(logoKey);
   const media = (sent, shown) => (sent ? (shown ? "sent, and shown with your words" : "sent, but kept private") : "none sent");
 
   const thanks = sendThanks(env, email, "Thank you for sharing your words", [
@@ -139,7 +100,15 @@ export async function onRequestPost({ request, env, waitUntil }) {
     "Nothing is published automatically. I read every testimonial myself, and your words appear only where you said yes, with your name shown the way you chose.",
     "Need to change something? Reply to this email with the change you'd like: new wording, a different name display, a new photo, or fewer places to use it. You can also withdraw permission at any time.",
   ]);
-  if (waitUntil) waitUntil(thanks); else await thanks;
+  const alert = sendAlert(env, {
+    subject: `New testimonial from ${name}`,
+    intro: `${name} shared a testimonial. It stays private until you set its Status to Published.`,
+    rows: [["From", line], ["Email", email], ["Testimonial", testimonial], ["Name shown as", display], ["Can be used on", uses.join(", ")], ["Headshot", hasPhoto ? "Sent" : "None"], ["Logo", hasLogo ? "Sent" : "None"]],
+    replyTo: email,
+    sheetTab: SHEET_TABS.voices,
+  });
+  const both = Promise.all([thanks, alert]);
+  if (waitUntil) waitUntil(both); else await both;
 
   return json({ ok: true, emailed: Boolean(env.RESEND_API_KEY) });
 }

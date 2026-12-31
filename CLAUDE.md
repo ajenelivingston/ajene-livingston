@@ -1,6 +1,6 @@
 # ajenelivingston.com
 
-This repo is the website of Ajené Livingston, a community strategist, nonprofit leader and theatre artist in Chester County, Pennsylvania. Siani Butler (Siani Creates) built it. Ajené owns the repo, the Cloudflare account, the Airtable base and every key.
+This repo is the website of Ajené Livingston, a community strategist, nonprofit leader and theatre artist in Chester County, Pennsylvania. Siani Butler (Siani Creates) built it. Ajené owns the repo, the Cloudflare account, the Google Sheet and Google Cloud project, and every key.
 
 ## Who you are working with
 
@@ -54,38 +54,68 @@ Commit messages say what changed for a visitor ("About: adds Revival Production 
 
 Previews may not load Voices or save forms, since preview deployments only have the environment variables someone set for them. Check those on the live site after publishing.
 
-## Server functions
+## Server functions and the site manager Sheet
 
-All three live in `functions/api/` and run on Cloudflare. They use one Airtable base: `appS94tDjvBK7LKPT`, in Ajené's own Airtable account.
+The site's data lives in Ajené's Google Sheet, "Ajené Livingston site manager" (`1bItg6UzBZS5ytP24EF1UX3c_0UlSlBQO0-UkY_C6Was`), in his own Google account. Its How it works tab explains each tab to him in plain words.
 
-| Function | Address | What it does |
+| Tab | Read or written by | Shows on |
 | --- | --- | --- |
-| `testimonial.js` | POST /api/testimonial | Saves a submission from share.html to the Testimonials table (`tblj1EFi7nbSdH70q`), uploads the headshot and logo, and emails the person a copy of what they sent. |
-| `testimonials.js` | GET /api/testimonials | Returns published testimonials (the Voices) for the pages to display. |
-| `contact.js` | POST /api/contact | Saves a message from contact.html to the Contact inquiries table (`tblDjy4C0Y2ePr7sG`) with Status "New", and emails a thank-you. |
+| Voices | `testimonial.js` adds rows; `testimonials.js` reads them | Voices everywhere on the site |
+| Messages | `contact.js` adds rows | Nowhere. Ajené's inbox for contact messages |
+| In the news | `_content.js` | Speaking, the list beside the Broad Street Review feature |
+| Writing | `_content.js` | Writing, beside Notes from the work |
+| Boards and roles | `_content.js` | About, the community roles rail |
+| By the numbers | `_content.js` | Home, the dark numbers band (first four by Order) |
 
-Cloudflare environment variables, set in Ajené's Pages project:
+| File | Address | What it does |
+| --- | --- | --- |
+| `functions/api/testimonial.js` | POST /api/testimonial | Adds a Voices row with Status "New", saves the headshot and logo to SITE_KV, emails the person a copy and emails Ajené a heads-up. |
+| `functions/api/testimonials.js` | GET /api/testimonials | Returns published testimonials (the Voices) for the pages to display. |
+| `functions/api/contact.js` | POST /api/contact | Adds a Messages row with Status "New", emails a thank-you, and emails Ajené the message. Replying to that email reaches the sender. |
+| `functions/api/photo/[[key]].js` | GET /api/photo/... | Serves headshots and logos from SITE_KV. The Sheet's preview columns show them too. |
+| `functions/_middleware.js` and `functions/_content.js` | Home, About, Speaking, Writing | Fill the `data-sheet` sections from the Sheet before the page reaches the visitor, so search engines see the same thing. |
+| `functions/api/_sheets.js`, `_mail.js`, `_photos.js` | none | Shared helpers: Google sign-in and reads, emails, photo storage. |
 
-| Variable | Holds |
-| --- | --- |
-| `AIRTABLE_TOKEN` | Ajené's Airtable personal access token (read and write on the base) |
-| `AIRTABLE_BASE` | `appS94tDjvBK7LKPT` |
-| `AIRTABLE_TABLE` | `tblj1EFi7nbSdH70q` (Testimonials) |
-| `RESEND_API_KEY` | Ajené's Resend key. Thank-you emails go out from hello@ajenelivingston.com. If it's missing, the forms still save and no email is sent. |
+How the Sheet is read and written:
 
-`AIRTABLE_CONTACT_TABLE` is optional and not set. contact.js has the table ID built in.
+- Columns are found by header name. Never rename a header; the header rows carry a warning-only protection. Ajené can add his own columns.
+- Reads are cached 5 minutes, so his edits show within about five minutes. Each read also keeps a last good copy in SITE_KV, and the site falls back to it if Google is unreachable.
+- Every `data-sheet` section in the HTML keeps its built-in version. That version shows if the Sheet can't be read and there's no last good copy, or if a tab has no rows marked Show. Keep the built-in versions roughly current when the Sheet changes a lot.
+- If Google is down when a form is sent, the row waits in SITE_KV and is added on the next successful save. The emails still go out.
+- Each form allows 5 sends an hour from one connection.
+- Writes go in as RAW text, and a leading = + - or @ gets a space in front, so nothing a visitor types runs as a formula.
+- Boards and roles photos must be files already in `site/assets/images/` (the Photo dropdown lists them), and a photo shows only when Photo description is filled in. To add a new photo, put it in `site/assets/images/` and add its name to that dropdown.
+- Links in the Sheet must start with https:// or be a page on the site, like `impact.html#parks`. Anything else is dropped.
+
+Cloudflare, in Ajené's Pages project (Production and Preview):
+
+| Name | Kind | Holds |
+| --- | --- | --- |
+| `GOOGLE_SERVICE_ACCOUNT` | Secret | The JSON key of the service account in Ajené's own Google Cloud project. The Sheet is shared with that account's email as an Editor. |
+| `SHEET_ID` | Variable | `1bItg6UzBZS5ytP24EF1UX3c_0UlSlBQO0-UkY_C6Was` |
+| `SITE_KV` | KV binding | Photos, the last good copy of each tab, held form rows, and the hourly form limits. Free plan: 1 GB stored, 1,000 writes a day. |
+| `RESEND_API_KEY` | Secret | Ajené's Resend key. Emails go out from hello@ajenelivingston.com. If it's missing, the forms still save and no email is sent. |
+| `ALERT_TO` | Variable, optional | Where new-message alerts go. Defaults to ajene@ajenelivingston.com. |
 
 Never write a token or key into the repo, a commit message or a chat. They live only in Cloudflare.
 
-Resend's free plan allows 100 emails a day and 3,000 a month, shared between the site's thank-you emails and Ajené's own sends from ajene@ and hello@ through Gmail. Every test submission on the live site spends one and creates a real Airtable record. Don't submit a test form unless the person asks, and tell them which record to delete afterward.
+Resend's free plan allows 100 emails a day and 3,000 a month, shared between the site's emails and Ajené's own sends from ajene@ and hello@ through Gmail. Each form send now uses two: the thank-you and Ajené's alert. Every test submission on the live site spends them and creates a real Sheet row. Don't submit a test form unless the person asks, and tell them which row to delete afterward.
+
+### Testing locally
+
+Run `wrangler pages dev site` with `--kv SITE_KV --binding SHEET_ID=test SHEETS_API=http://127.0.0.1:9900` and a stand-in Sheets server on port 9900. `SHEETS_API` sends every Sheet call there instead of to Google. Never set it in Cloudflare.
+
+### Moving off Airtable
+
+`functions/api/admin/migrate.js` copies testimonials, contact messages and photos from Airtable into the Sheet once, using the old `AIRTABLE_TOKEN` and `AIRTABLE_BASE` plus a `MIGRATE_KEY`. Once it has run, delete the file and remove those three variables from Cloudflare. The Airtable base can stay as an archive.
 
 ## Voices
 
 "Voices" is the site's name for testimonials. The Voices page is `testimonials.html`. People submit through `share.html`.
 
-A testimonial appears on the site only when its Airtable record has Status "Published", "Permission granted" checked, and "Website" among its "Approved uses". The function enforces this. Never bypass it by pasting a quote into a page's HTML.
+A testimonial appears on the site only when its row in the Voices tab has Status "Published", "Permission granted" checked, and "Website" among its "Approved uses". The function enforces this. Never bypass it by pasting a quote into a page's HTML.
 
-Placement is decided in Airtable, not in code:
+Placement is decided in the Sheet, not in code:
 
 - Every published testimonial appears on the Voices page, grouped by its "Room" (The rehearsal room, The board room, The community room; blank goes under More voices).
 - Each testimonial also gets one curated placement, set by its "Featured on" tag. Keep it to one tag per testimonial so no quote repeats across pages.
@@ -107,7 +137,7 @@ A spot with no tagged testimonial stays hidden, except the home page, which show
 
 How a name reads comes from "Display name as". "Byline override" replaces the title and organization line and hides the organization name. The logo shows only when "Show organization logo" is checked. "Edited quote" is used only when "OK to edit for length" is checked; otherwise the words run exactly as submitted. "Pull line" must appear word for word in the published quote. "Photo focus" (0 to 100) moves the round headshot crop up or down on a tall photo: lower it when a head is cut off at the top, raise it when a chin is cut off. Blank means the middle.
 
-To move a quote, change its "Featured on" tag in Airtable. No code change and no deploy. The site picks it up within about five minutes.
+To move a quote, change its "Featured on" tag in the Voices tab. No code change and no deploy. The site picks it up within about five minutes.
 
 ## The design pattern Ajené asked for
 
