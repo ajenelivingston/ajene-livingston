@@ -54,6 +54,10 @@ Commit messages say what changed for a visitor ("About: adds Revival Production 
 
 Previews may not load Voices or save forms, since preview deployments only have the environment variables someone set for them. Check those on the live site after publishing.
 
+### Link preview images
+
+When a page is shared in a text or on social media, the preview shows `site/assets/og/<page>.jpg` (the home page uses `home.jpg`). Each is 1200 × 630: the page name and one line on cream, with a photo from that page on the right. build.py adds the tags and stops if a page has no image, so a new page needs one before it builds. Use a photo that has no credit line, or put the credit on the image.
+
 ## Server functions
 
 All three live in `functions/api/` and run on Cloudflare. They use one Airtable base: `appS94tDjvBK7LKPT`, in Ajené's own Airtable account.
@@ -166,5 +170,4 @@ New or changed copy follows these rules:
 ## Open items
 
 - Revival Production and Arts Center logo: Ajené is sending it. It goes on the board service card on About, beside the CYI, Oxford SILO and Coatesville YMCA logos.
-- `assets/og-image.jpg` (the preview image when the site is shared on social media) is referenced on every page but missing. Add it at 1200 × 630 pixels.
 - The PICS pilot dashboard is paused. Don't start it unless Siani or Ajené says to.
