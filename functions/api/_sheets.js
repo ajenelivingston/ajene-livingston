@@ -63,7 +63,29 @@ function toRows(values) {
     const o = { _row: i + 2 };
     head.forEach((h, k) => { if (h) o[h] = r[k] ?? ''; });
     return o;
-  }).filter((o) => Object.keys(o).some((k) => k !== '_row' && String(o[k]).trim() !== ''));
+  // A row counts only if something in it is filled in. Google reports an unticked checkbox as FALSE,
+  // so a row holding nothing but unticked boxes is still blank.
+  }).filter((o) => Object.keys(o).some((k) => k !== '_row' && !/^(|false)$/i.test(String(o[k]).trim())));
+}
+
+// Writes rows straight after the last filled row. Google's own append would skip past every
+// row that holds an unticked checkbox and land below them, so this finds the spot itself,
+// and adds more rows to the tab first if it's running out.
+async function writeAfterLast(env, tab, rows) {
+  const j = await call(env, `/values/${q(tab)}`);
+  const values = j.values || [];
+  const head = (values[0] || []).map((h) => String(h).trim());
+  const filled = toRows(values);
+  const start = filled.length ? filled[filled.length - 1]._row + 1 : 2;
+  const meta = await call(env, '?fields=sheets.properties(sheetId,title,gridProperties.rowCount)');
+  const sheet = (meta.sheets || []).map((x) => x.properties).find((p) => p.title === tab);
+  const need = start + rows.length - 1;
+  if (sheet && need > sheet.gridProperties.rowCount) {
+    await call(env, ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: [{ appendDimension: { sheetId: sheet.sheetId, dimension: 'ROWS', length: need - sheet.gridProperties.rowCount + 200 } }] }) });
+  }
+  // Columns a row doesn't fill are sent as null, which Google leaves untouched, so preview formulas keep working.
+  const grid = rows.map((o) => head.map((h) => (o[h] === undefined || o[h] === null ? null : o[h])));
+  await call(env, `/values/${q(tab)}!A${start}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: grid }) });
 }
 
 // Several tabs in one request. Returns { tabName: rows }.
@@ -95,10 +117,7 @@ export async function cachedTabs(env, name, tabs, ttl = 300) {
 
 // Adds one row under matching headers. Unknown keys are skipped; missing ones stay blank.
 export async function append(env, tab, obj) {
-  const head = ((await call(env, `/values/${q(tab)}!1:1`)).values || [[]])[0].map((h) => String(h).trim());
-  // Columns the row doesn't fill are sent as null, which Google leaves untouched, so preview formulas keep working.
-  const row = head.map((h) => (obj[h] === undefined || obj[h] === null ? null : obj[h]));
-  await call(env, `/values/${q(tab)}!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body: JSON.stringify({ values: [row] }) });
+  await writeAfterLast(env, tab, [obj]);
 }
 
 // How many data rows a tab has, for the one-time copy from Airtable.
@@ -108,10 +127,7 @@ export async function rowCount(env, tab) {
 
 // Many rows at once, for the one-time copy.
 export async function appendMany(env, tab, objs) {
-  if (!objs.length) return;
-  const head = ((await call(env, `/values/${q(tab)}!1:1`)).values || [[]])[0].map((h) => String(h).trim());
-  const rows = objs.map((o) => head.map((h) => (o[h] === undefined || o[h] === null ? null : o[h])));
-  await call(env, `/values/${q(tab)}!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body: JSON.stringify({ values: rows }) });
+  if (objs.length) await writeAfterLast(env, tab, objs);
 }
 
 // ---------- tidying what visitors send, and reading what Ajené types ----------
