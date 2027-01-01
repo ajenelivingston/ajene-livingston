@@ -56,7 +56,7 @@ Previews may not load Voices or save forms, since preview deployments only have 
 
 ## Server functions and the site manager Sheet
 
-The site's data lives in Ajené's Google Sheet, "Ajené Livingston site manager" (`1bItg6UzBZS5ytP24EF1UX3c_0UlSlBQO0-UkY_C6Was`), in his own Google account. Its How it works tab explains each tab to him in plain words.
+The site's data lives in Ajené's Google Sheet, "Ajené Livingston site manager" (`1bItg6UzBZS5ytP24EF1UX3c_0UlSlBQO0-UkY_C6Was`). Its How it works tab explains each tab to him in plain words.
 
 | Tab | Read or written by | Shows on |
 | --- | --- | --- |
@@ -105,9 +105,11 @@ Resend's free plan allows 100 emails a day and 3,000 a month, shared between the
 
 Run `wrangler pages dev site` with `--kv SITE_KV --binding SHEET_ID=test SHEETS_API=http://127.0.0.1:9900` and a stand-in Sheets server on port 9900. `SHEETS_API` sends every Sheet call there instead of to Google. Never set it in Cloudflare.
 
-### Moving off Airtable
+### Moved off Airtable
 
-`functions/api/admin/migrate.js` copies testimonials, contact messages and photos from Airtable into the Sheet once, using the old `AIRTABLE_TOKEN` and `AIRTABLE_BASE` plus a `MIGRATE_KEY`. Once it has run, delete the file and remove those three variables from Cloudflare. The Airtable base can stay as an archive.
+On January 1, 2027, 28 testimonials and their photos were copied from Airtable into the Sheet, and the copy page was then removed. Airtable's contact table was empty. Airtable's "Internal notes" field had no column, so it sits at the end of each row's My notes under "From Airtable:". The Airtable base stays as an archive and nothing reads it.
+
+The Sheet is in Siani's Google Drive for now, shared with Ajené (ajenelivingston2@gmail.com) as an Editor, because his Google storage is full and he can't accept ownership yet. Once he has space, transfer ownership to him. Nothing on the site changes when that happens.
 
 ## Voices
 
@@ -196,5 +198,6 @@ New or changed copy follows these rules:
 ## Open items
 
 - Revival Production and Arts Center logo: Ajené is sending it. It goes on the board service card on About, beside the CYI, Oxford SILO and Coatesville YMCA logos.
-- `assets/og-image.jpg` (the preview image when the site is shared on social media) is referenced on every page but missing. Add it at 1200 × 630 pixels.
+- Transfer the site manager Sheet to Ajené once his Google storage has room (see Moved off Airtable).
+- Link preview images for every page are built on the `link-previews` branch, waiting for Siani's go-ahead.
 - The PICS pilot dashboard is paused. Don't start it unless Siani or Ajené says to.
