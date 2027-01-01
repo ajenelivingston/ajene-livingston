@@ -55,7 +55,8 @@ function numbers(rows) {
   // The band is laid out for four. Extra rows marked Show wait their turn by Order.
   return shown(rows).filter((r) => read.num(r.Number) !== null && str(r.Label)).sort(byOrder).slice(0, 4).map((r) => {
     const n = read.num(r.Number);
-    const before = str(r.Before).slice(0, 3), after = str(r.After).slice(0, 3);
+    // Only the dropdown's own choices count, so a cell showing a Sheet error like #ERROR! never reaches the page.
+    const before = /^\$$/.test(str(r.Before)) ? '$' : '', after = /^(\+|%|K\+?|M\+?)$/.test(str(r.After)) ? str(r.After) : '';
     const shownNum = before + n.toLocaleString('en-US') + after;
     return `<li class="stat"><span class="stat__num" data-count="${n}"${before ? ` data-prefix="${esc(before)}"` : ''}${after ? ` data-suffix="${esc(after)}"` : ''}>${esc(shownNum)}</span><span class="stat__label">${esc(str(r.Label))}</span></li>`;
   }).join('');
