@@ -27,7 +27,7 @@
   <section class="section" style="padding-top: 0;" aria-label="Testimonial form">
     <div class="wrap form-grid">
       <form id="testimonial-form" novalidate enctype="multipart/form-data" aria-describedby="t-intro">
-        <p id="t-intro" class="muted">Takes about five minutes. Fields marked required are needed to use your words. Everything else is optional. Your answers save in this browser as you type, so you can come back and finish later.</p>
+        <p id="t-intro" class="muted">Takes about five minutes. Fields marked <span class="req">*</span> are needed to use your words. Everything else is optional. Your answers save in this browser as you type, so you can come back and finish later.</p>
         <p class="draft-note" id="t-draft-note" hidden>Welcome back. Your saved draft is filled in below. Headshots, logos, and your signature aren't saved, so add those again. <button type="button" class="text-link">Start over</button></p>
 
         <!-- Spam trap: hidden from people, filled in by bots -->
@@ -40,12 +40,12 @@
           <legend class="form-section__title">About you</legend>
           <div class="field-row">
             <div class="field">
-              <label for="t-name">Full name <span class="hint">(required)</span></label>
+              <label for="t-name">Full name <span class="req" aria-hidden="true">*</span></label>
               <input type="text" id="t-name" name="full_name" autocomplete="name" required aria-describedby="t-name-error">
               <p class="error" id="t-name-error" hidden></p>
             </div>
             <div class="field">
-              <label for="t-email">Email <span class="hint">(required, never published)</span></label>
+              <label for="t-email">Email <span class="req" aria-hidden="true">*</span> <span class="hint">(never published)</span></label>
               <input type="email" id="t-email" name="email" autocomplete="email" required aria-describedby="t-email-error">
               <p class="error" id="t-email-error" hidden></p>
             </div>
@@ -103,7 +103,7 @@
         <fieldset class="form-section">
           <legend class="form-section__title">In your words</legend>
           <div class="field">
-            <label for="t-quote">Your testimonial <span class="hint">(required)</span></label>
+            <label for="t-quote">Your testimonial <span class="req" aria-hidden="true">*</span></label>
             <textarea id="t-quote" name="testimonial" required maxlength="1500" aria-describedby="t-quote-hint t-quote-count t-quote-error"></textarea>
             <p class="hint" id="t-quote-hint">What was happening before we worked together, and what changed? Specific details, such as a result, a moment, or a decision your team made, mean the most to readers.</p>
             <p class="hint" id="t-quote-count" aria-live="polite">0 of 1,500 characters</p>
@@ -167,11 +167,11 @@
           <p id="consent-text" class="consent__text">I give Ajené Livingston and LiVision, LLC permission to use my testimonial, along with the name, title, organization, photo, and logo I chose to share, in the places I selected above. I understand I can withdraw this permission at any time by email, and my words will be removed from future use.</p>
           <label class="check-line" for="t-consent">
             <input type="checkbox" id="t-consent" name="consent" value="yes" required aria-describedby="t-consent-error">
-            <span>I agree <span class="hint">(required)</span></span>
+            <span>I agree <span class="req" aria-hidden="true">*</span></span>
           </label>
           <p class="error" id="t-consent-error" hidden></p>
           <div class="field">
-            <label for="t-signature">Type your full name as your signature <span class="hint">(required)</span></label>
+            <label for="t-signature">Type your full name as your signature <span class="req" aria-hidden="true">*</span></label>
             <input type="text" id="t-signature" name="signature" required autocomplete="off" aria-describedby="t-signature-error">
             <p class="error" id="t-signature-error" hidden></p>
           </div>
