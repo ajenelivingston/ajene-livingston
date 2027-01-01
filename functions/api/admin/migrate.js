@@ -106,7 +106,11 @@ async function copyPhotos(env) {
 }
 
 export async function onRequestPost({ request, env }) {
-  if (!env.MIGRATE_KEY || !same(request.headers.get('X-Migrate-Key') || '', env.MIGRATE_KEY)) return json({ error: 'That key does not match MIGRATE_KEY in Cloudflare.' }, 403);
+  // Spaces or a line break picked up when copying the key are ignored on both sides.
+  const want = String(env.MIGRATE_KEY || '').trim();
+  const got = String(request.headers.get('X-Migrate-Key') || '').trim();
+  if (!want) return json({ error: 'This deployment has no MIGRATE_KEY. Check it is set for Preview in Cloudflare, then redeploy this branch, since settings only reach deployments built after they were saved.' }, 403);
+  if (!same(got, want)) return json({ error: `That key does not match MIGRATE_KEY (the one in Cloudflare is ${want.length} characters, you typed ${got.length}).` }, 403);
   if (!sheetReady(env) || !env.SITE_KV || !env.AIRTABLE_TOKEN || !env.AIRTABLE_BASE) return json({ error: 'Missing in Cloudflare: one of SHEET_ID, GOOGLE_SERVICE_ACCOUNT, the SITE_KV binding, AIRTABLE_TOKEN or AIRTABLE_BASE.' }, 500);
   const step = new URL(request.url).searchParams.get('step');
   try {
@@ -124,7 +128,7 @@ export function onRequestGet() {
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 20px;color:#3B2418}input,button{font:inherit;padding:10px 12px}input{width:100%;box-sizing:border-box;margin:8px 0 12px}button{background:#9A5230;color:#fff;border:0;border-radius:6px;cursor:pointer}pre{white-space:pre-wrap;background:#F5EEE3;padding:12px;border-radius:6px}</style>
 <h1>Copy from Airtable to the Sheet</h1>
 <p>Runs once. Testimonials and contact messages go into the Sheet first, then the photos, 10 testimonials at a time.</p>
-<label for="k">MIGRATE_KEY</label><input id="k" type="password" autocomplete="off">
+<label for="k">MIGRATE_KEY</label><input id="k" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
 <button id="go">Start</button>
 <pre id="log" aria-live="polite"></pre>
 <script>
