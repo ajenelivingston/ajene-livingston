@@ -19,6 +19,26 @@
       if (err) { err.textContent = msg || ""; err.hidden = !msg; }
     }
 
+    /* Photos are resized in the browser to 1000px on the long side before sending, so the Voices
+       pages load quickly and storage stays small. SVG logos and anything that can't be read go as sent. */
+    function shrink(data, field, outType) {
+      var f = data.get(field);
+      if (!f || !f.size || !/^image\/(jpeg|png|webp)$/.test(f.type) || !window.createImageBitmap) return Promise.resolve();
+      return createImageBitmap(f).then(function (bmp) {
+        var max = 1000, scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+        var c = document.createElement("canvas");
+        c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+        var type = outType || (f.type === "image/png" ? "image/png" : "image/jpeg");
+        return new Promise(function (done) {
+          c.toBlob(function (blob) {
+            if (blob && blob.size < f.size) data.set(field, blob, (f.name || field).replace(/\.[^.]+$/, "") + (type === "image/png" ? ".png" : ".jpg"));
+            done();
+          }, type, 0.85);
+        });
+      }).catch(function () {});
+    }
+
     function checkFile(input, errId) {
       var f = input.files && input.files[0];
       if (!f) { setError(errId, "", input); return true; }
@@ -204,7 +224,8 @@
       status.removeAttribute("data-state");
       status.textContent = "Sending…";
 
-      fetch("/api/testimonial", { method: "POST", body: data })
+      Promise.all([shrink(data, "headshot", "image/jpeg"), shrink(data, "logo", null)])
+        .then(function () { return fetch("/api/testimonial", { method: "POST", body: data }); })
         .then(function (res) { return res.json().catch(function () { return {}; }).then(function (body) { return { ok: res.ok, body: body }; }); })
         .then(function (r) {
           if (!r.ok) throw new Error(r.body && r.body.error ? r.body.error : "send failed");

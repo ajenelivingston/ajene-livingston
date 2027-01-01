@@ -1,90 +1,82 @@
 // Cloudflare Pages Function: GET /api/testimonials?page=home
-// Returns testimonials that are Published, have permission, and allow Website use.
+// Returns testimonials from the Voices tab of Ajené's site manager Sheet that are Published,
+// have "Permission granted" checked, and list Website under "Approved uses".
 // If any are tagged for this page under "Featured on", only those are returned.
 // With strict=1 (service pages), only tagged testimonials are returned, even if that is none.
 // With no page, every published testimonial is returned with its "Featured on" tags, so the site can fill
 // every spot on a page from one request. Order: "Lead on testimonials page" first, then "Display order", then newest.
-// Needs AIRTABLE_TOKEN with data.records:read, plus AIRTABLE_BASE and AIRTABLE_TABLE.
 
-const PAGES = ["Home", "About", "Impact", "Work", "Services", "Speaking", "Partnerships", "Leadership", "Community", "Tastes of Coatesville", "Ruth Legacy Project", "Juneteenth", "Cultural Society", "Business on Board", "America250"];
+import { SHEET_TABS, cachedTabs, sheetReady, read } from './_sheets.js';
+import { photoUrl } from './_photos.js';
 
-function attribution(r) {
-  const f = r.fields;
-  const name = f["Full name"] || "";
+const PAGES = ['Home', 'About', 'Impact', 'Work', 'Services', 'Speaking', 'Partnerships', 'Leadership', 'Community', 'Tastes of Coatesville', 'Ruth Legacy Project', 'Juneteenth', 'Cultural Society', 'Business on Board', 'America250'];
+
+function attribution(f) {
+  const name = String(f['Full name'] || '').trim();
   let parts = name.split(/\s+/);
   if (parts.length > 2 && /^(dr|mr|mrs|ms|mx|rev|prof)\.?$/i.test(parts[0])) parts = parts.slice(1);
   const short = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : name;
-  const title = f["Title or role"] || "";
-  const org = f["Organization"] || "";
-  const join = (...xs) => xs.filter(Boolean).join(", ");
-  switch (f["Display name as"]) {
-    case "Full name and organization": return { name, line: join(name, org), lead: name, detail: org };
-    case "First name, last initial, and organization": return { name: short, line: join(short, org), lead: short, detail: org };
-    case "Title and organization only": return { name: "", line: join(title, org), lead: title || org, detail: title ? org : "" };
-    case "Anonymous": { const rel = f["How we worked together"] || "Client"; return { name: "", line: rel, lead: rel, detail: "" }; }
+  const title = String(f['Title or role'] || '').trim();
+  const org = String(f['Organization'] || '').trim();
+  const join = (...xs) => xs.filter(Boolean).join(', ');
+  switch (String(f['Display name as'] || '').trim()) {
+    case 'Full name and organization': return { name, line: join(name, org), lead: name, detail: org };
+    case 'First name, last initial, and organization': return { name: short, line: join(short, org), lead: short, detail: org };
+    case 'Title and organization only': return { name: '', line: join(title, org), lead: title || org, detail: title ? org : '' };
+    case 'Anonymous': { const rel = f['How we worked together'] || 'Client'; return { name: '', line: rel, lead: rel, detail: '' }; }
     default: return { name, line: join(name, title, org), lead: name, detail: join(title, org) };
   }
 }
 
-// Airtable keeps the uploaded file as is, and iPhone photos often arrive as HEIC, which most browsers
-// can't show. Its "large" thumbnail is a browser-ready copy of every image, so the site uses that first.
-function imageUrl(files) {
-  const f = files && files[0];
-  if (!f) return "";
-  return (f.thumbnails && f.thumbnails.large && f.thumbnails.large.url) || f.url || "";
-}
+const json = (body, maxAge) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${maxAge}` } });
 
 export async function onRequestGet({ request, env }) {
   const params = new URL(request.url).searchParams;
-  const pageParam = params.get("page") || "";
-  const strict = params.get("strict") === "1";
+  const pageParam = params.get('page') || '';
+  const strict = params.get('strict') === '1';
   const page = PAGES.find((p) => p.toLowerCase() === pageParam.toLowerCase());
+  if (!sheetReady(env)) return json({ testimonials: [] }, 60);
 
-  const formula = "AND({Status}='Published',{Permission granted},FIND('Website',ARRAYJOIN({Approved uses})))";
-  const api = `https://api.airtable.com/v0/${env.AIRTABLE_BASE}/${env.AIRTABLE_TABLE}?filterByFormula=${encodeURIComponent(formula)}&sort%5B0%5D%5Bfield%5D=Submitted&sort%5B0%5D%5Bdirection%5D=desc`;
-  const res = await fetch(api, { headers: { Authorization: `Bearer ${env.AIRTABLE_TOKEN}` } });
-  if (!res.ok) return new Response(JSON.stringify({ testimonials: [] }), { status: 200, headers: { "content-type": "application/json" } });
+  const data = await cachedTabs(env, 'voices', [SHEET_TABS.voices]);
+  let rows = ((data && data[SHEET_TABS.voices]) || []).filter((f) =>
+    String(f.Status || '').trim() === 'Published' && read.yes(f['Permission granted']) && read.list(f['Approved uses']).includes('Website') && String(f.Testimonial || '').trim());
 
-  let records = (await res.json()).records || [];
-  {
-    // Lead letter first, then the hand-set Display order, then newest first.
-    const order = (r) => (typeof r.fields["Display order"] === "number" ? r.fields["Display order"] : 9999);
-    records = records
-      .map((r, i) => ({ r, i }))
-      .sort((a, b) => (b.r.fields["Lead on testimonials page"] ? 1 : 0) - (a.r.fields["Lead on testimonials page"] ? 1 : 0) || order(a.r) - order(b.r) || a.i - b.i)
-      .map((x) => x.r);
-  }
+  const order = (f) => { const n = read.num(f['Display order']); return n === null ? 9999 : n; };
+  rows = rows.sort((a, b) =>
+    (read.yes(b['Lead on testimonials page']) ? 1 : 0) - (read.yes(a['Lead on testimonials page']) ? 1 : 0)
+    || order(a) - order(b)
+    || String(b.Submitted || '').localeCompare(String(a.Submitted || '')));
+
   if (page) {
-    const tagged = records.filter((r) => (r.fields["Featured on"] || []).includes(page));
-    if (tagged.length || strict) records = tagged;
+    const tagged = rows.filter((f) => read.list(f['Featured on']).includes(page));
+    if (tagged.length || strict) rows = tagged;
   }
 
-  const testimonials = records.map((r) => {
-    const f = r.fields;
-    const a = attribution(r);
-    const override = (f["Byline override"] || "").trim();
-    if (override && f["Display name as"] !== "Anonymous") { a.detail = override; a.line = [a.lead, override].filter(Boolean).join(", "); }
-    const quote = (f["OK to edit for length"] && f["Edited quote"]) ? f["Edited quote"] : f["Testimonial"];
-    const anonymous = f["Display name as"] === "Anonymous";
+  const testimonials = rows.map((f) => {
+    const a = attribution(f);
+    const anonymous = String(f['Display name as'] || '').trim() === 'Anonymous';
+    const override = String(f['Byline override'] || '').trim();
+    if (override && !anonymous) { a.detail = override; a.line = [a.lead, override].filter(Boolean).join(', '); }
+    const edited = String(f['Edited quote'] || '').trim();
+    const quote = read.yes(f['OK to edit for length']) && edited ? edited : String(f.Testimonial).trim();
+    const focus = read.num(f['Photo focus']);
     return {
       quote,
       name: a.name,
       attribution: a.line,
       lead: a.lead,
       detail: a.detail,
-      featured: Boolean(f["Lead on testimonials page"]),
-      pages: f["Featured on"] || [],
-      pull: (f["Pull line"] || "").trim(),
-      room: f["Room"] || "",
-      organization: anonymous || override ? "" : (f["Organization"] || ""),
-      photo: !anonymous && f["Show my photo"] ? imageUrl(f["Headshot"]) : "",
-      // "Photo focus" in Airtable: 0 (top) to 100 (bottom) for where the round crop sits. Blank means the middle.
-      photoFocus: typeof f["Photo focus"] === "number" ? Math.min(100, Math.max(0, Math.round(f["Photo focus"]))) : null,
-      logo: !anonymous && f["Show organization logo"] ? imageUrl(f["Organization logo"]) : "",
+      featured: read.yes(f['Lead on testimonials page']),
+      pages: read.list(f['Featured on']),
+      pull: String(f['Pull line'] || '').trim(),
+      room: String(f.Room || '').trim(),
+      organization: anonymous || override ? '' : String(f.Organization || '').trim(),
+      photo: !anonymous && read.yes(f['Show my photo']) ? photoUrl(String(f.Headshot || '').trim()) : '',
+      // "Photo focus": 0 (top) to 100 (bottom) for where the round crop sits. Blank means the middle.
+      photoFocus: focus === null ? null : Math.min(100, Math.max(0, Math.round(focus))),
+      logo: !anonymous && read.yes(f['Show organization logo']) ? photoUrl(String(f['Organization logo'] || '').trim()) : ''
     };
   });
 
-  return new Response(JSON.stringify({ testimonials }), {
-    headers: { "content-type": "application/json", "cache-control": "public, max-age=300" },
-  });
+  return json({ testimonials }, 300);
 }
