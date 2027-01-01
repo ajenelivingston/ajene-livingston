@@ -40,7 +40,7 @@ footer = index[index.index('<footer'):index.index('</footer>') + len('</footer>'
 head = f'''<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ajené Livingston">
-<meta property="og:image" content="https://ajenelivingston.com/assets/og-image.jpg">
+<!--OGIMAGE-->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#F5EEE3">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -57,7 +57,14 @@ for name in sorted(os.listdir(os.path.join(root, 'src'))):
     h = header.replace(f'<a href="{current}">', f'<a href="{current}" aria-current="{"page" if current == name else "true"}">')
     if name == 'contact.html':
         h = h.replace('<a class="btn btn--small" href="contact.html">', '<a class="btn btn--small" href="contact.html" aria-current="page">')
-    s = s.replace('<!--HEAD-->', head).replace('<!--HEADER-->', h).replace('<!--FOOTER-->', footer)
+    stem = name[:-5]
+    og = f'<meta property="og:image" content="https://ajenelivingston.com/assets/og/{stem}.jpg">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">'
+    t = re.search(r'og:title" content="([^"]*)"', s)
+    if t:
+        og += f'\n<meta property="og:image:alt" content="{t.group(1)}">'
+    if not os.path.exists(os.path.join(root, 'site', 'assets', 'og', stem + '.jpg')):
+        sys.exit(f'build.py: site/assets/og/{stem}.jpg is missing. Every page needs its link preview image.')
+    s = s.replace('<!--HEAD-->', head.replace('<!--OGIMAGE-->', og)).replace('<!--HEADER-->', h).replace('<!--FOOTER-->', footer)
     if '<!--HEAD-->' in s or '<!--HEADER-->' in s or '<!--FOOTER-->' in s:
         sys.exit(f'build.py: src/{name} has a placeholder that was not filled')
     write(os.path.join(site, name), s)

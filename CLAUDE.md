@@ -54,6 +54,10 @@ Commit messages say what changed for a visitor ("About: adds Revival Production 
 
 Previews may not load Voices or save forms, since preview deployments only have the environment variables someone set for them. Check those on the live site after publishing.
 
+### Link preview images
+
+When a page is shared in a text or on social media, the preview shows `site/assets/og/<page>.jpg` (the home page uses `home.jpg`). Each is 1200 × 630 on cream, with the wordmark and its blue dot at the top. Home, About, Speaking and Writing carry a photo on the right; the rest show the page name, ending in the blue dot, and one line. build.py adds the tags and stops if a page has no image, so a new page needs one before it builds. Use a photo that has no credit line, or put the credit on the image.
+
 ## Server functions and the site manager Sheet
 
 The site's data lives in Ajené's Google Sheet, "Ajené Livingston site manager" (`1bItg6UzBZS5ytP24EF1UX3c_0UlSlBQO0-UkY_C6Was`). Its How it works tab explains each tab to him in plain words.
@@ -199,5 +203,4 @@ New or changed copy follows these rules:
 
 - Revival Production and Arts Center logo: Ajené is sending it. It goes on the board service card on About, beside the CYI, Oxford SILO and Coatesville YMCA logos.
 - Transfer the site manager Sheet to Ajené once his Google storage has room (see Moved off Airtable).
-- Link preview images for every page are built on the `link-previews` branch, waiting for Siani's go-ahead.
 - The PICS pilot dashboard is paused. Don't start it unless Siani or Ajené says to.
