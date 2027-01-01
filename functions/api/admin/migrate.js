@@ -9,7 +9,7 @@
 // Needs, in Cloudflare: the old AIRTABLE_TOKEN and AIRTABLE_BASE, plus MIGRATE_KEY, SHEET_ID,
 // GOOGLE_SERVICE_ACCOUNT and the SITE_KV binding.
 
-import { SHEET_TABS, appendMany, freshRows, rowCount, setCells, stamp, sheetReady, readTabs } from '../_sheets.js';
+import { SHEET_TABS, appendMany, freshRows, rowCount, setCells, stamp, sheetReady, readTabs, read } from '../_sheets.js';
 import { saveBytes } from '../_photos.js';
 
 const TESTIMONIALS = 'tblj1EFi7nbSdH70q';
@@ -83,7 +83,7 @@ async function copyRows(env) {
 
 async function copyPhotos(env) {
   const rows = await freshRows(env, SHEET_TABS.voices);
-  const todo = rows.filter((r) => r['Airtable ID'] && !r['Photos copied']).slice(0, 10);
+  const todo = rows.filter((r) => r['Airtable ID'] && !read.yes(r['Photos copied'])).slice(0, 10);
   if (!todo.length) return { remaining: 0 };
   const recs = await Promise.all(todo.map((r) => fetch(`https://api.airtable.com/v0/${env.AIRTABLE_BASE}/${TESTIMONIALS}/${r['Airtable ID']}`, { headers: { Authorization: `Bearer ${env.AIRTABLE_TOKEN}` } }).then((x) => (x.ok ? x.json() : null))));
   const cells = [];
@@ -103,7 +103,7 @@ async function copyPhotos(env) {
     cells.push({ row: todo[i]._row, header: 'Photos copied', value: true });
   }
   await setCells(env, SHEET_TABS.voices, cells);
-  return { copied: todo.length, remaining: rows.filter((r) => r['Airtable ID'] && !r['Photos copied']).length - todo.length };
+  return { copied: todo.length, remaining: rows.filter((r) => r['Airtable ID'] && !read.yes(r['Photos copied'])).length - todo.length };
 }
 
 
@@ -126,6 +126,10 @@ async function checkAll(env) {
   try {
     const r = await fetch(`https://api.airtable.com/v0/${env.AIRTABLE_BASE}/${TESTIMONIALS}?pageSize=1`, { headers: { Authorization: `Bearer ${env.AIRTABLE_TOKEN}` } });
     out.airtable = r.ok ? 'OK' : `FAILED: Airtable ${r.status} ${(await r.text()).slice(0, 160)}`;
+    if (r.ok) {
+      const c = await fetch(`https://api.airtable.com/v0/${env.AIRTABLE_BASE}/${CONTACTS}?pageSize=100`, { headers: { Authorization: `Bearer ${env.AIRTABLE_TOKEN}` } });
+      out.airtableMessages = c.ok ? `${(await c.json()).records.length} contact messages in Airtable` : `FAILED: Contact table ${c.status} ${(await c.text()).slice(0, 160)}`;
+    }
   } catch (e) { out.airtable = 'FAILED: ' + e.message; }
   try { await env.SITE_KV.put('check', '1', { expirationTtl: 60 }); out.storage = 'OK'; } catch (e) { out.storage = 'FAILED: ' + e.message; }
   return out;

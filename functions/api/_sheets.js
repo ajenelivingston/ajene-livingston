@@ -158,6 +158,14 @@ export function stamp(d = new Date()) {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} ${p.dayPeriod} ET`;
 }
 
+// Turns a Submitted stamp like 2026-10-19 1:01 PM ET into a number that sorts in time order.
+export function when(v) {
+  const m = String(v ?? '').match(/(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{1,2}):(\d{2})\s*(AM|PM))?/i);
+  if (!m) return 0;
+  let h = Number(m[4] || 0) % 12; if (/pm/i.test(m[6] || '')) h += 12;
+  return Number(`${m[1]}${m[2]}${m[3]}`) * 10000 + h * 100 + Number(m[5] || 0);
+}
+
 // Five sends an hour from one connection, per form. Stops a flood from filling the Sheet or the email allowance.
 export async function tooMany(env, request, form, limit = 5) {
   if (!env.SITE_KV) return false;

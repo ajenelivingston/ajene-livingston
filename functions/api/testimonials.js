@@ -6,7 +6,7 @@
 // With no page, every published testimonial is returned with its "Featured on" tags, so the site can fill
 // every spot on a page from one request. Order: "Lead on testimonials page" first, then "Display order", then newest.
 
-import { SHEET_TABS, cachedTabs, sheetReady, read } from './_sheets.js';
+import { SHEET_TABS, cachedTabs, sheetReady, read, when } from './_sheets.js';
 import { photoUrl } from './_photos.js';
 
 const PAGES = ['Home', 'About', 'Impact', 'Work', 'Services', 'Speaking', 'Partnerships', 'Leadership', 'Community', 'Tastes of Coatesville', 'Ruth Legacy Project', 'Juneteenth', 'Cultural Society', 'Business on Board', 'America250'];
@@ -45,7 +45,7 @@ export async function onRequestGet({ request, env }) {
   rows = rows.sort((a, b) =>
     (read.yes(b['Lead on testimonials page']) ? 1 : 0) - (read.yes(a['Lead on testimonials page']) ? 1 : 0)
     || order(a) - order(b)
-    || String(b.Submitted || '').localeCompare(String(a.Submitted || '')));
+    || when(b.Submitted) - when(a.Submitted) || b._row - a._row);
 
   if (page) {
     const tagged = rows.filter((f) => read.list(f['Featured on']).includes(page));
