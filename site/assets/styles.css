@@ -510,8 +510,19 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 }
 
 /* Speaking formats */
-.formats { display: flex; flex-wrap: wrap; gap: 0.6rem; list-style: none; }
-.formats li { padding: 0.55rem 1rem; border-radius: 999px; background: var(--mahogany); color: var(--on-dark); font-weight: 600; font-size: 0.95rem; }
+/* Formats: written out in the display serif, separated by the site's blue dot. Each dot stays with the word before it, so no line starts with one. */
+.formats { display: block; list-style: none; padding: 0; margin: 0; font-family: var(--font-display); font-size: clamp(1.375rem, 1.1rem + 1vw, 1.6rem); line-height: 1.45; color: var(--ink); text-wrap: pretty; }
+.formats li { display: inline; white-space: nowrap; }
+.formats li:not(:last-child)::after { content: "\00a0\2022\0020"; color: var(--lagoon); white-space: pre-wrap; }
+/* the last two stay together, so the last line never holds one word */
+.formats li:nth-last-child(2)::after { content: "\00a0\2022\00a0"; }
+/* Three rows: the short formats, the two conversation formats, then the stage work. A row ends without a dot. */
+.formats li.row-end::after { content: "\A"; white-space: pre; }
+/* If a row still has to wrap on a narrow phone, site.js drops the dot at the end of that line too. */
+.formats li.is-line-end::after { content: "\A"; white-space: pre; }
+/* sized so each row fits on one line on phones */
+@media (max-width: 374px) { .formats { font-size: 1.25rem; } }
+@media (max-width: 339px) { .formats { font-size: 1.125rem; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
@@ -856,7 +867,8 @@ html.story-open { overflow: hidden; }
 .pcard__logos img[src*="ymca"] { max-height: 3.25rem; }
 .pcard__credit { font-size: 0.75rem; line-height: 1.4; color: var(--muted); padding-top: 0.6rem; border-top: 1px solid var(--line); margin-top: 0.4rem; }
 .pcard__credit cite { font-style: italic; }
-.card-grid, .rail { list-style: none; padding-left: 0; }
+/* zero specificity, so the phone rules that give rails their side gutter still win */
+:where(.card-grid, .rail) { list-style: none; padding-left: 0; }
 
 /* Required-field marker. The control itself carries required, so screen readers announce it. */
 .req { color: var(--clay, #9A5230); font-weight: 700; }
