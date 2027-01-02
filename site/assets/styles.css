@@ -510,10 +510,12 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 }
 
 /* Speaking formats */
-/* Formats: a plain two-column list marked with the same blue triangle as the eyebrows */
-.formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 1.5rem; list-style: none; padding: 0; margin: 0; }
-.formats li { display: flex; align-items: baseline; gap: 0.6rem; font-weight: 600; font-size: 1rem; line-height: 1.35; color: var(--ink); min-width: 0; }
-.formats li::before { content: ""; width: 0.6rem; height: 0.5rem; background: var(--lagoon); clip-path: polygon(50% 0, 100% 100%, 0 100%); flex: none; transform: translateY(-0.05em); }
+/* Formats: written out in the display serif, separated by the site's blue dot. Each dot stays with the word before it, so no line starts with one. */
+.formats { display: block; list-style: none; padding: 0; margin: 0; font-family: var(--font-display); font-size: clamp(1.35rem, 1.1rem + 1vw, 1.6rem); line-height: 1.45; color: var(--ink); text-wrap: pretty; }
+.formats li { display: inline; white-space: nowrap; }
+.formats li:not(:last-child)::after { content: "\00a0\2022\0020"; color: var(--lagoon); white-space: pre-wrap; }
+/* the last two stay together, so the last line never holds one word */
+.formats li:nth-last-child(2)::after { content: "\00a0\2022\00a0"; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
