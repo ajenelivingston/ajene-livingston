@@ -370,6 +370,27 @@
     });
   }
 
+  // Formats on Speaking: no dot at the end of a line, whatever the screen width.
+  var formats = document.querySelector(".formats");
+  if (formats) {
+    var fitDots = function () {
+      var items = formats.querySelectorAll("li");
+      var i;
+      for (i = 0; i < items.length; i++) items[i].classList.remove("is-line-end");
+      // Measure with every dot in place, then turn each dot that ends a line into a line break.
+      var ends = [];
+      for (i = 0; i < items.length - 1; i++) {
+        var a = items[i].getClientRects(), b = items[i + 1].getClientRects();
+        if (a.length && b.length && b[0].top > a[a.length - 1].top + 4) ends.push(items[i]);
+      }
+      for (i = 0; i < ends.length; i++) ends[i].classList.add("is-line-end");
+    };
+    fitDots();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitDots);
+    var fitTimer;
+    window.addEventListener("resize", function () { clearTimeout(fitTimer); fitTimer = setTimeout(fitDots, 120); });
+  }
+
   var year = document.getElementById("year");
   if (year) year.textContent = String(new Date().getFullYear());
 })();
